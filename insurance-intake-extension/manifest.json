@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "保险录入助手",
+  "version": "0.16.27",
+  "description": "驾照照片识别（本机 OCR）、VIN 解码、房屋公开数据查询与名册自动提取，方便录入保险系统。全部识别在本地完成。",
+  "permissions": [
+    "sidePanel",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.donneesquebec.ca/*",
+    "https://mamh.gouv.qc.ca/*",
+    "https://www.mamh.gouv.qc.ca/*",
+    "https://donneesouvertes.affmunqc.net/*",
+    "https://vpic.nhtsa.dot.gov/*",
+    "https://montreal.ca/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "保险录入助手"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://montreal.ca/role-evaluation-fonciere*"
+      ],
+      "js": [
+        "evalweb-parse.js",
+        "content-evalweb.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; worker-src 'self'"
+  }
+}

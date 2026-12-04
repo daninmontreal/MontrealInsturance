@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>保险录入助手</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header>
+  <h1 data-i18n="appTitle">保险录入助手</h1>
+  <p class="sub" data-i18n="appSub">驾照识别 · 车辆解码 · 房屋公开信息 · 一键复制/导出</p>
+  <div class="langbar">
+    <button type="button" data-lang-btn="zh">中文</button>
+    <button type="button" data-lang-btn="fr">Français</button>
+    <button type="button" data-lang-btn="en">English</button>
+  </div>
+</header>
+
+<nav class="langbar tabbar">
+  <button type="button" data-tab-btn="driver" data-i18n="tabDriver">驾驶员</button>
+  <button type="button" data-tab-btn="vehicle" data-i18n="tabVehicle">车辆</button>
+  <button type="button" data-tab-btn="property" data-i18n="tabProperty">房产</button>
+</nav>
+
+<section class="card" data-tab-panel="driver">
+  <h2 data-i18n="secDriver">🪪 驾照（汽车保险）</h2>
+
+  <div id="ocrStatus" class="result"></div>
+  <button id="ocrRawBtn" class="btn" data-i18n="ocrRawBtn" style="display:none;width:auto">查看识别原文</button>
+  <textarea id="ocrRawText" readonly rows="8" style="display:none;width:100%;box-sizing:border-box"></textarea>
+  <div id="driverList"></div>
+  <button id="addDriver" class="btn" data-i18n="addDriverBtn">+ 再加一位驾驶员</button>
+
+  <label class="fld">
+    <span data-i18n="licNumLabel">驾照号（手输后自动解码生日）</span>
+    <input id="licNum" type="text" data-i18n-ph="licNumPh" placeholder="例如 T6515-251280-08" autocomplete="off" spellcheck="false">
+  </label>
+  <div id="licDecode" class="result"></div>
+
+  <details class="adv">
+    <summary data-i18n="ccSummary">用姓名 + 生日核对驾照号（防录错）</summary>
+    <div class="grid2">
+      <label class="fld"><span data-i18n="surname">姓</span><input id="ccSurname" type="text" placeholder="TREMBLAY" autocomplete="off"></label>
+      <label class="fld"><span data-i18n="firstName">名</span><input id="ccFirst" type="text" placeholder="JEAN" autocomplete="off"></label>
+    </div>
+    <label class="fld"><span data-i18n="dob">出生日期</span><input id="ccDob" type="date"></label>
+    <button id="ccBtn" class="btn" data-i18n="checkBtn">核对</button>
+    <div id="ccResult" class="result"></div>
+  </details>
+</section>
+
+<section class="card" data-tab-panel="vehicle">
+  <h2 data-i18n="secVehicle">🚗 车辆（汽车保险）</h2>
+  <div id="vehicleList"></div>
+  <button id="addVehicle" class="btn" data-i18n="addVehicleBtn">+ 再加一辆车</button>
+</section>
+
+<section class="card" data-tab-panel="property">
+  <h2 data-i18n="secProperty">🏠 房屋（房屋保险）</h2>
+  <div id="propList"></div>
+  <button id="addProperty" class="btn" data-i18n="addPropertyBtn">+ 再加一处房产</button>
+  <details id="libBox" class="libbox">
+    <summary data-i18n="libTitle">📚 省级名册库（本地索引）</summary>
+    <p class="hint" data-i18n="libNote"></p>
+    <div class="libbulkrow">
+      <button id="libBulkBtn" type="button" class="btn primary" data-i18n="libBulkBtn">建立大蒙特利尔索引（82 市）</button>
+      <button id="libBulkProvBtn" type="button" class="btn" data-i18n="libBulkProv">建立全省索引（1,105 市）</button>
+      <span id="libBulkStatus" class="libstatus"></span>
+    </div>
+    <div class="libbulkrow">
+      <span id="libSummary"></span>
+      <button id="libClearAll" type="button" data-i18n="libClearAll">清空全部</button>
+    </div>
+    <input id="libSearch" type="search">
+    <div id="libResults"></div>
+  </details>
+  <details id="diagBox" class="libbox">
+    <summary data-i18n="diagTitle">🧪 诊断日志</summary>
+    <textarea id="diagLog" readonly rows="8" style="width:100%;font-size:11px"></textarea>
+    <button id="diagClear" type="button" data-i18n="diagClear">清除日志</button>
+  </details>
+</section>
+
+<footer>
+  <div class="langbar layoutbar">
+    <span class="layout-label" data-i18n="exportLayout">导出布局</span>
+    <button type="button" data-layout-btn="row" data-i18n="layoutRow">按行</button>
+    <button type="button" data-layout-btn="col" data-i18n="layoutCol">按列</button>
+  </div>
+  <button id="copyAll" class="btn primary" data-i18n="copyAllBtn">复制全部信息</button>
+  <button id="exportCsv" class="btn" data-i18n="exportBtn">导出 CSV（一行）</button>
+  <p class="hint" data-i18n="privacyNote">驾照识别在本机完成，照片不上传；查询只发送地址/VIN 到官方公开接口。</p>
+</footer>
+
+<div id="toast"></div>
+
+<script src="libs/tesseract/tesseract.min.js"></script>
+<script src="i18n.js"></script>
+<script src="licence.js"></script>
+<script src="property.js"></script>
+<script src="mamh.js"></script>
+<script src="muni-data.js"></script>
+<script src="vin.js"></script>
+<script src="evalweb-parse.js"></script>
+<script src="xlsx.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>
