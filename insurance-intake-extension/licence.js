@@ -375,7 +375,7 @@
       city = cityOk ? cityCand : '';
       // 街道/城市：从邮编行往上最多看 4 行。真实卡片有两种版式：城市与邮编同行
       // （QUEBEC (QC) G1K 8J6），或城市单独一行夹在街道与邮编之间
-      // （766 AV JOHNSON / MONT-ROYAL / (QC) H4P 1C3）—— 后者要先收城市行再继续找街道。
+      // （XXXX av Johnson / MONT-ROYAL / (QC) H4P 1C3）—— 后者要先收城市行再继续找街道。
       var streetMain = '', suiteLine = '', cityAbove = '';
       for (var up = li - 1; up >= 0 && up >= li - 4 && !streetMain; up--) {
         var L2 = lines[up];

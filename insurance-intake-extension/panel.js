@@ -1479,10 +1479,10 @@ document.addEventListener('DOMContentLoaded', function () {
   try {
     if (location.protocol === 'chrome-extension:') {
       var pa0 = state.props[0] && state.props[0].el.querySelector('.prop-addr');
-      if (pa0 && !pa0.value) pa0.value = '766 av Johnson, Mont-Royal, H4P 1C3';
+      if (pa0 && !pa0.value) pa0.value = 'XXXX av Johnson, Mont-Royal, H4P 1C3';
       var vc0 = state.vehicles[0];
       var vi0 = vc0 && vc0.el.querySelector('.vin-input');
-      if (vi0 && !vi0.value) { vi0.value = 'WP1AA2AY3MDA05580'; onVinDecode(vc0); }
+      if (vi0 && !vi0.value) { vi0.value = '[VIN NUmber]'; onVinDecode(vc0); }
     }
   } catch (e) {}
   $('copyAll').addEventListener('click', onCopyAll);

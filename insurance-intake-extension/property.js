@@ -13,8 +13,8 @@
     return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
   }
 
-  // 从地址输入里拆出门牌号 + 街道 + 单元号。支持 "766 av Johnson"、"762-766 Avenue Greene"，
-  // 一整行地址 "766 av Johnson, Mont-Royal, H4P 1C3"（逗号后是城市/邮编，不参与街道匹配），
+  // 从地址输入里拆出门牌号 + 街道 + 单元号。支持 "XXXX av Johnson"、"762-766 Avenue Greene"，
+  // 一整行地址 "XXXX av Johnson, Mont-Royal, H4P 1C3"（逗号后是城市/邮编，不参与街道匹配），
   // 以及公寓写法 "208 rue Saint-Antoine O, app. 1001" / "#1001"（单元号先整体抽出）。
   var SUITE_RE = /\b(?:app|appt|apt|suite|ste|unité|unite|bureau|unit)\.?\s*#?\s*(\d+[A-Za-z]?)\b/i;
   function parseAddressInput(text) {
