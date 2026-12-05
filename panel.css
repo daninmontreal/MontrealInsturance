@@ -135,10 +135,6 @@ section.card.tab-hidden { display: none; }
 .ff { display: block; }
 .ff > span:first-child { display: block; font-size: 11.5px; color: #55606a; margin-bottom: 3px; }
 .ff input, .ff select { width: 100%; padding: 7px; border: 1px solid #c3cec7; border-radius: 7px; font-size: 13.5px; background: #fff; }
-.kmff { grid-column: 1 / -1; }
-.kmrow { display: flex; gap: 6px; }
-.kmrow select { flex: 0 0 44%; }
-.kmrow input { flex: 1; }
 .faqrow { display: flex; gap: 6px; }
 .ftoggle { flex: 1; padding: 7px 0; border: 1px solid #c3cec7; border-radius: 7px; background: #fff; font-size: 13.5px; font-weight: 700; color: #55606a; cursor: pointer; }
 .ftoggle.on { background: #0b6e4f; border-color: #0b6e4f; color: #fff; }

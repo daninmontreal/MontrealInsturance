@@ -1238,7 +1238,6 @@ function renderEstPill(card) {
 function factorDefaults() {
   return { km: '', use: '', dedColl: '', dedComp: '', faq20a: false, faq27: false, tickets: '', claims: '', bundle: '' };
 }
-var KM_PRESETS = ['10000', '15000', '20000', '25000', '30000', '40000'];
 function setOptions(sel, pairs, val) {
   sel.innerHTML = pairs.map(function (p) {
     return '<option value="' + p[0] + '">' + p[1] + '</option>';
@@ -1249,7 +1248,6 @@ function applyFactorsToCard(card) {
   var F = card.factors || factorDefaults();
   var q = function (cls) { return card.el.querySelector(cls); };
   q('.fac-km').value = F.km || '';
-  q('.fac-km-preset').value = KM_PRESETS.indexOf(String(F.km)) >= 0 ? String(F.km) : '';
   q('.fac-use').value = F.use || '';
   q('.fac-dedcoll').value = F.dedColl || '';
   q('.fac-dedcomp').value = F.dedComp || '';
@@ -1262,22 +1260,13 @@ function applyFactorsToCard(card) {
 function wireEvalFactors(card) {
   var q = function (cls) { return card.el.querySelector(cls); };
   var unset = ['', t('facUnset')];
-  setOptions(q('.fac-km-preset'), [['', t('facKmPreset')]].concat(KM_PRESETS.map(function (v) {
-    return [v, Number(v).toLocaleString('en-US')];
-  })), '');
   setOptions(q('.fac-use'), [unset, ['pleasure', t('facUsePleasure')], ['commute', t('facUseCommute')], ['business', t('facUseBusiness')]], card.factors.use);
   var cnt = [unset, ['0', t('facNone')], ['1', t('facOnce')], ['2', t('facTwice')]];
   setOptions(q('.fac-tickets'), cnt, card.factors.tickets);
   setOptions(q('.fac-claims'), cnt, card.factors.claims);
   setOptions(q('.fac-bundle'), [unset, ['yes', t('facYes')], ['no', t('facNo')]], card.factors.bundle);
-  q('.fac-km-preset').addEventListener('change', function (ev) {
-    if (!ev.target.value) return;
-    q('.fac-km').value = ev.target.value;
-    card.factors.km = ev.target.value;
-  });
   q('.fac-km').addEventListener('input', function (ev) {
     card.factors.km = ev.target.value.trim();
-    q('.fac-km-preset').value = KM_PRESETS.indexOf(card.factors.km) >= 0 ? card.factors.km : '';
   });
   function bindSel(cls, key) {
     q(cls).addEventListener('change', function (ev) { card.factors[key] = ev.target.value; });
@@ -1322,7 +1311,7 @@ function addEval() {
     '<p class="hint eval-region-line"></p></div>' +
     '<div class="futurebox"><div class="future-title" data-i18n="evalFutureTitle"></div>' +
     '<div class="fgrid">' +
-    '<label class="ff kmff"><span data-i18n="facKm"></span><span class="kmrow"><select class="fac-km-preset"></select><input class="fac-km" type="number" inputmode="numeric" min="0" step="1000"></span></label>' +
+    '<label class="ff"><span data-i18n="facKm"></span><input class="fac-km" type="number" inputmode="numeric" min="0" step="1000"></label>' +
     '<label class="ff"><span data-i18n="facUse"></span><select class="fac-use"></select></label>' +
     '<label class="ff"><span data-i18n="facDedColl"></span><input class="fac-dedcoll" type="number" inputmode="numeric" min="0" step="50"></label>' +
     '<label class="ff"><span data-i18n="facDedComp"></span><input class="fac-dedcomp" type="number" inputmode="numeric" min="0" step="50"></label>' +
