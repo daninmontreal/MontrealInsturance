@@ -14,7 +14,6 @@ function colon() { return I.getLang() === 'zh' ? '：' : ': '; }
 
 var state = {
   drivers: [],      // [{record:{key:value}, warnings:[]}]
-  decodeFields: [], // 手输驾照号解码 [{key, value}]
   vehicles: [],     // [{id, vin, el}] 车辆卡（可多辆）
   props: [],        // [{id, lastInfo, el}] 房产卡（可多处）
   evals: [],        // [{id, vehRef, vehVin, region, riskRow, fbYear, reqYear, evalDrivers, el}] 车险评估卡（独立页）
@@ -74,9 +73,7 @@ function applyLang(lang, skipStore) {
     try { chrome.storage.local.set({ uiLang: lang }); } catch (e) {}
   }
   renumberCards();
-  onLicenceInput();
   if (typeof refreshEvalUI === 'function') refreshEvalUI();
-  $('ccResult').innerHTML = '';
 }
 
 /* ---------- 导出布局（按行/按列，偏好存 local，和语言一样不含客户数据） ---------- */
@@ -1055,68 +1052,18 @@ function onFrontFile(file, card, inputEl) {
   }).then(function () { if (inputEl) inputEl.value = ''; });
 }
 
-/* ---------- 驾照号解码 ---------- */
-function onLicenceInput() {
-  var raw = $('licNum').value;
-  var box = $('licDecode');
-  state.decodeFields = [];
-  if (!raw.trim()) { box.innerHTML = ''; return; }
-  var d = Q.decodeLicenceNumber(raw);
-  if (!d.ok) {
-    box.innerHTML = '<span class="err">' + d.errors.join('；') + '</span>';
-    return;
-  }
-  state.decodeFields = [
-    { key: 'f_number', value: d.formatted },
-    { key: 'f_dob', value: d.dobStr },
-    { key: 'f_age', value: String(d.age) }
-  ];
-  box.innerHTML = '<span class="ok">' + t('decodedPrefix') + d.dobStr + '（' + d.age + t('decodedAge') + '）· ' +
-    t('surnameInitial') + ' ' + d.surnameInitial + ' · ' + t('surnameCode') + ' ' + d.surnameCode +
-    ' · ' + t('firstNameDigit') + ' ' + d.firstNameDigit + '</span>';
-  var fields = document.createElement('div');
-  fields.className = 'fields';
-  state.decodeFields.slice(0, 2).forEach(function (f) {
-    fields.appendChild(fieldRow(t(f.key), f.value));
-  });
-  box.appendChild(fields);
-}
-
-/* ---------- 姓名+生日核对 ---------- */
-var CC_LABEL_KEYS = { '姓首字母': 'surnameInitial', '姓编码': 'surnameCode', '名首字母编码': 'firstNameDigit', '出生日期': 'f_dob' };
-function onCrossCheck() {
-  var box = $('ccResult');
-  var surname = $('ccSurname').value.trim();
-  var first = $('ccFirst').value.trim();
-  var dobVal = $('ccDob').value;
-  if (!surname || !dobVal) { box.innerHTML = '<span class="err">' + t('ccNeed') + '</span>'; return; }
-  var p = dobVal.split('-');
-  var dob = { y: +p[0], m: +p[1], d: +p[2] };
-  var cc = Q.crossCheck($('licNum').value, surname, first, dob);
-  if (!cc.decoded.ok) { box.innerHTML = '<span class="err">' + t('ccBadNum') + cc.decoded.errors.join('；') + '</span>'; return; }
-  if (cc.ok === null) { box.innerHTML = '<span class="err">' + t('ccInsuff') + '</span>'; return; }
-  var html = cc.segments.map(function (s) {
-    return '<div class="seg"><span class="mark ' + (s.match ? 'good' : 'bad') + '">' +
-      (s.match ? '✓' : '✗') + '</span> ' + t(CC_LABEL_KEYS[s.label] || s.label) + colon() + s.actual +
-      (s.match ? '' : t('ccExpected') + s.expected + '）') + '</div>';
-  }).join('');
-  html += '<div>' + t('predicted') + '<b>' + Q.formatLicenceNumber(cc.expected + '00').slice(0, 12) + '??</b>' +
-    '<span class="badge ' + (cc.ok ? 'good' : 'bad') + '">' + (cc.ok ? t('allMatch') : t('mismatch')) + '</span></div>';
-  box.innerHTML = html;
-}
-
 /* ---------- 多车辆 / 多房产（卡片可增删，v0.10.0） ---------- */
 var cardSeq = 0;
 var VEHICLE_FIELDS = [
   ['plate', 'v_plate'], ['year', 'v_year'], ['make', 'v_make'], ['model', 'v_model'], ['trim', 'v_trim'],
   ['series', 'v_series'], ['body', 'v_body'], ['doors', 'v_doors'], ['engine', 'v_engine'],
-  ['fuel', 'v_fuel'], ['trans', 'v_trans'], ['drive', 'v_drive'], ['plant', 'v_plant']
+  ['fuel', 'v_fuel'], ['trans', 'v_trans'], ['drive', 'v_drive'], ['plant', 'v_plant'], ['buyyear', 'v_buyyear'], ['vehcond', 'v_vehcond'], ['usage', 'v_usage'], ['annualKm', 'v_annualKm'], ['paytype', 'v_paytype']
 ];
 var PROP_FIELDS = [
   ['year', 'p_year', ''], ['area', 'p_area', ' m²'], ['floors', 'p_floors', ''], ['units', 'p_units', ''],
   ['bunits', 'p_bunits', ''],
   ['lot', 'p_lot', ' m²'], ['valB', 'p_valB', '$'], ['valL', 'p_valL', '$'],
-  ['owner', 'p_owner', ''], ['buydate', 'p_buydate', ''], ['bathrooms', 'p_bathrooms', ''],
+  ['owner', 'p_owner', ''], ['buydate', 'p_buydate', ''], ['tenure', 'p_tenure', ''], ['bathrooms', 'p_bathrooms', ''],
   ['heating', 'p_heating', ''], ['oiltank', 'p_oiltank', ''], ['roof', 'p_roof', ''], ['rooftype', 'p_rooftype', ''],
   ['elecMat', 'p_elecMat', ''], ['elecYear', 'p_elecYear', ''], ['plumbMat', 'p_plumbMat', ''], ['plumbYear', 'p_plumbYear', ''],
   ['garage', 'p_garage', ''], ['mortgage', 'p_mortgage', ''], ['mortgageAddr', 'p_mortgageAddr', ''], ['note', 'p_note', '']
@@ -1124,16 +1071,20 @@ var PROP_FIELDS = [
 function vf(card, f) { return card.el.querySelector('[data-vf="' + f + '"]'); }
 function pf(card, f) { return card.el.querySelector('[data-pf="' + f + '"]'); }
 var GRID_LONG = { df: { address: 1 }, pf: { owner: 1, mortgage: 1, mortgageAddr: 1, note: 1 }, vf: { model: 1, trim: 1 } };
-var GRID_SELECT = { df: { demerit: 'yn', telematics: 'yn' }, pf: { heating: 'heating', rooftype: 'rooftype', elecMat: 'elec', plumbMat: 'plumb', garage: 'yn' } };
+var GRID_SELECT = { df: { demerit: 'yn', telematics: 'yn' }, pf: { heating: 'heating', rooftype: 'rooftype', elecMat: 'elec', plumbMat: 'plumb', garage: 'yn', tenure: 'tenure' }, vf: { vehcond: 'vehcond', usage: 'usage', paytype: 'paytype' } };
 var SELECT_OPTS = {
   yn: [['否', 'facNo'], ['是', 'facYes']],
   heating: [['电暖', 'h_elec'], ['燃油', 'h_oil'], ['天然气', 'h_gas'], ['热泵', 'h_pump'], ['木柴', 'h_wood'], ['双能源', 'h_dual'], ['地热', 'h_geo'], ['其他', 'h_other']],
   rooftype: [['平屋顶', 'roof_flat'], ['斜屋顶', 'roof_sloped']],
   elec: [['铜线', 'el_copper'], ['铝线', 'el_alu'], ['瓷管布线（老式）', 'el_knob']],
-  plumb: [['铜管', 'pl_copper'], ['PEX', 'pl_pex'], ['PVC/塑料', 'pl_pvc'], ['镀锌钢', 'pl_galv'], ['铅管', 'pl_lead']]
+  plumb: [['铜管', 'pl_copper'], ['PEX', 'pl_pex'], ['PVC/塑料', 'pl_pvc'], ['镀锌钢', 'pl_galv'], ['铅管', 'pl_lead']],
+  vehcond: [['新车', 'vc_new'], ['二手车', 'vc_used'], ['Demo 车', 'vc_demo']],
+  usage: [['家用', 'vu_home'], ['通勤', 'vu_commute'], ['商用', 'vu_business']],
+  paytype: [['全款买下', 'vp_full'], ['贷款购买', 'vp_loan'], ['租赁', 'vp_lease']],
+  tenure: [['自有（无贷款）', 'pt_own'], ['自有（有贷款）', 'pt_mort'], ['租住', 'pt_rent']]
 };
 var GRID_DATE = { pf: { buydate: 1 } };
-var GRID_YEAR = { pf: { oiltank: 1, roof: 1, elecYear: 1, plumbYear: 1 } };
+var GRID_YEAR = { pf: { oiltank: 1, roof: 1, elecYear: 1, plumbYear: 1 }, vf: { buyyear: 1 } };
 function gridHtml(fields, attr) {
   var longs = GRID_LONG[attr] || {};
   var sels = GRID_SELECT[attr] || {};
@@ -2203,9 +2154,6 @@ function allLines() {
       if (rec[k]) lines.push(t('f_' + k) + colon() + I.mapValue(rec[k]));
     });
   });
-  if (!anyDriver && state.decodeFields.length) {
-    state.decodeFields.forEach(function (f) { lines.push(t(f.key) + colon() + f.value); });
-  }
   state.vehicles.forEach(function (c, idx) {
     var vl = vehicleCardLines(c);
     if (vl.length) { lines.push('== ' + t('vehN') + (idx + 1) + ' =='); lines = lines.concat(vl); }
@@ -2466,8 +2414,6 @@ document.addEventListener('DOMContentLoaded', function () {
     ta.style.display = ta.style.display === 'none' ? '' : 'none';
   });
   document.addEventListener('input', function (e) { if (e.target && e.target.tagName === 'TEXTAREA' && e.target.id !== 'ocrRawText') fitArea(e.target); });
-  $('licNum').addEventListener('input', onLicenceInput);
-  $('ccBtn').addEventListener('click', onCrossCheck);
   $('addDriver').addEventListener('click', function () { addDriver(); });
   $('addVehicle').addEventListener('click', function () { addVehicle(); });
   $('addProperty').addEventListener('click', function () { addProperty(); });
@@ -2476,17 +2422,6 @@ document.addEventListener('DOMContentLoaded', function () {
   addVehicle();
   addProperty();
   addEval();
-  // 桌面版测试默认值（仅扩展页上下文生效；手机版外壳嵌在网页里、协议不同，不受影响）：
-  // 首张房产卡预填测试地址、首张车辆卡预填测试 VIN 并自动解码，省得每次测试手输
-  try {
-    if (location.protocol === 'chrome-extension:') {
-      var pa0 = state.props[0] && state.props[0].el.querySelector('.prop-addr');
-      if (pa0 && !pa0.value) pa0.value = '766 av Johnson, Mont-Royal, H4P 1C3';
-      var vc0 = state.vehicles[0];
-      var vi0 = vc0 && vc0.el.querySelector('.vin-input');
-      if (vi0 && !vi0.value) { vi0.value = 'WP1AA2AY3MDA05580'; onVinDecode(vc0); }
-    }
-  } catch (e) {}
   $('copyAll').addEventListener('click', onCopyAll);
   $('exportCsv').addEventListener('click', onExportXlsx);
   $('pasteImport').addEventListener('click', function () {
@@ -2571,8 +2506,19 @@ var INTAKE_LABEL_MAP = {};
   reg('qcYears', ['驾龄(QC)', 'Expérience de conduite (QC)', 'Driving experience (QC)']);
   reg('demerit', ['3年内被扣过分', 'Points d’inaptitude (3 dernières années)', 'Demerit points in the last 3 years']);
   reg('telematics', ['同意使用驾驶习惯追踪 App', 'Accepte l’app de suivi des habitudes de conduite', 'Willing to use a driving-habits tracking app']);
+  reg('model', ['型号', 'Modèle', 'Model']);
+  reg('buyyear', ['购买年份', 'Année d’achat', 'Year purchased']);
+  reg('vehcond', ['购买时车况', 'Neuf ou occasion à l’achat', 'New or used when purchased']);
+  reg('usage', ['车辆用途', 'Usage du véhicule', 'How the vehicle is used']);
+  reg('annualKm', ['每年行驶公里', 'Kilométrage annuel (km)', 'Annual kilometres (km)']);
+  reg('paytype', ['购车方式', 'Mode d’acquisition', 'Purchase type']);
+  reg('tenure', ['产权情况', 'Propriété', 'Ownership']);
 })();
 var INTAKE_SEX_MAP = { '男': '男', '女': '女', 'homme': '男', 'femme': '女', 'male': '男', 'female': '女', 'm': '男', 'f': '女' };
+var INTAKE_PAY_MAP = { '全款买下': '全款买下', 'paid in full': '全款买下', 'payé au complet': '全款买下', '贷款购买': '贷款购买', 'financed (loan)': '贷款购买', 'financé (prêt)': '贷款购买', '租赁': '租赁', 'leased': '租赁', 'loué (bail)': '租赁' };
+var INTAKE_TENURE_MAP = { '自有（无贷款）': '自有（无贷款）', 'owned (no mortgage)': '自有（无贷款）', 'propriétaire (sans hypothèque)': '自有（无贷款）', '自有（有贷款）': '自有（有贷款）', 'owned (with mortgage)': '自有（有贷款）', 'propriétaire (avec hypothèque)': '自有（有贷款）', '租住': '租住', 'renting': '租住', 'locataire': '租住' };
+var INTAKE_COND_MAP = { '新车': '新车', 'neuf': '新车', 'new': '新车', '二手车': '二手车', 'occasion': '二手车', 'used': '二手车', 'demo 车': 'Demo 车', 'démonstrateur': 'Demo 车', 'demo': 'Demo 车' };
+var INTAKE_USAGE_MAP = { '家用': '家用', 'pleasure': '家用', 'plaisir': '家用', '通勤': '通勤', 'commuting': '通勤', 'trajet travail': '通勤', '商用': '商用', 'business': '商用', 'affaires': '商用' };
 var INTAKE_YN_MAP = { '是': '是', '否': '否', 'oui': '是', 'non': '否', 'yes': '是', 'no': '否' };
 var INTAKE_HEAT_MAP = { '电暖': '电暖', 'Électrique': '电暖', 'Electric': '电暖', '燃油': '燃油', 'Mazout': '燃油', 'Oil': '燃油', '天然气': '天然气', 'Gaz naturel': '天然气', 'Natural gas': '天然气', '热泵': '热泵', 'Thermopompe': '热泵', 'Heat pump': '热泵', '木柴': '木柴', 'Bois': '木柴', 'Wood': '木柴', '双能源': '双能源', 'Bi-énergie': '双能源', 'Dual energy': '双能源', '地热': '地热', 'Géothermie': '地热', 'Geothermal': '地热', '其他': '其他', 'Autre': '其他', 'Other': '其他' };
 var INTAKE_ELEC_MAP = { '铜线': '铜线', 'Cuivre': '铜线', 'Copper': '铜线', '铝线': '铝线', 'Aluminium': '铝线', 'Aluminum': '铝线', '瓷管布线（老式）': '瓷管布线（老式）', 'Boutons et tubes': '瓷管布线（老式）', 'Knob-and-tube': '瓷管布线（老式）' };
@@ -2604,6 +2550,10 @@ function parseIntakeText(text) {
     if (field === 'elecMat') val = INTAKE_ELEC_MAP[val] || val;
     if (field === 'plumbMat') val = INTAKE_PLUMB_MAP[val] || val;
     if (field === 'rooftype') val = INTAKE_ROOF_MAP[val] || val;
+    if (field === 'vehcond') val = INTAKE_COND_MAP[val.toLowerCase()] || val;
+    if (field === 'usage') val = INTAKE_USAGE_MAP[val.toLowerCase()] || val;
+    if (field === 'paytype') val = INTAKE_PAY_MAP[val.toLowerCase()] || val;
+    if (field === 'tenure') val = INTAKE_TENURE_MAP[val.toLowerCase()] || val;
     ensure()[field] = val;
   });
   return out;
@@ -2626,9 +2576,15 @@ function importIntakeText(text, opts) {
     counts.drivers++;
   });
   parsed.vehicles.forEach(function (v) {
-    if (!v.vin && !v.plate) return;
+    if (!v.vin && !v.plate && !v.model && !v.buyyear) return;
     var card = addVehicle();
     setVal(vf(card, 'plate'), v.plate);
+    setVal(vf(card, 'model'), v.model);
+    setVal(vf(card, 'buyyear'), v.buyyear);
+    setVal(vf(card, 'vehcond'), v.vehcond);
+    setVal(vf(card, 'usage'), v.usage);
+    setVal(vf(card, 'annualKm'), v.annualKm);
+    setVal(vf(card, 'paytype'), v.paytype);
     if (v.vin) {
       var vinIn = card.el.querySelector('.vin-input');
       vinIn.value = v.vin.toUpperCase().replace(/\s+/g, '');
@@ -2649,6 +2605,7 @@ function importIntakeText(text, opts) {
     setVal(pf(card, 'mortgage'), p.mortgage);
     setVal(pf(card, 'mortgageAddr'), p.mortgageAddr);
     setVal(pf(card, 'buydate'), p.buydate);
+    setVal(pf(card, 'tenure'), p.tenure);
     setVal(pf(card, 'bathrooms'), p.bathrooms);
     setVal(pf(card, 'oiltank'), p.oiltank);
     setVal(pf(card, 'roof'), p.roof);
