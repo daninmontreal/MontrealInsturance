@@ -98,6 +98,7 @@ function applyTab(name, skipStore) {
   document.querySelectorAll('[data-tab-btn]').forEach(function (b) {
     b.classList.toggle('active', b.getAttribute('data-tab-btn') === name);
   });
+  fitAreas(document); // 切页后重算多行框高度：隐藏时量过的高度在这里纠正
   // 记住当前标签页：去官网抓名册跳转回来后面板会重载，停回原来的页而不是驾驶员页
   if (!skipStore && window.chrome && chrome.storage && chrome.storage.local) {
     try { chrome.storage.local.set({ uiTab: name }); } catch (e) {}
@@ -1122,7 +1123,7 @@ var PROP_FIELDS = [
 ];
 function vf(card, f) { return card.el.querySelector('[data-vf="' + f + '"]'); }
 function pf(card, f) { return card.el.querySelector('[data-pf="' + f + '"]'); }
-var GRID_LONG = { df: { address: 1 }, pf: { owner: 1, mortgage: 1, mortgageAddr: 1, note: 1 }, vf: {} };
+var GRID_LONG = { df: { address: 1 }, pf: { owner: 1, mortgage: 1, mortgageAddr: 1, note: 1 }, vf: { model: 1, trim: 1 } };
 var GRID_SELECT = { df: { demerit: 'yn', telematics: 'yn' }, pf: { heating: 'heating', rooftype: 'rooftype', elecMat: 'elec', plumbMat: 'plumb', garage: 'yn' } };
 var SELECT_OPTS = {
   yn: [['否', 'facNo'], ['是', 'facYes']],
@@ -1146,7 +1147,11 @@ function gridHtml(fields, attr) {
     return '<label class="fld"><span data-i18n="' + d[1] + '"></span><input data-' + attr + '="' + d[0] + '" type="text"></label>';
   }).join('');
 }
-function fitArea(ta) { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 3) + 'px'; }
+function fitArea(ta) {
+  if (!ta.getClientRects().length) return; // 所在标签页隐藏时量不到真高度（scrollHeight 不准），等切到该页再量
+  ta.style.height = 'auto';
+  ta.style.height = (ta.scrollHeight + 6) + 'px';
+}
 function fitAreas(root) { (root || document).querySelectorAll('textarea').forEach(function (ta) { if (ta.id !== 'ocrRawText') fitArea(ta); }); }
 function cardHeadHtml() {
   return '<div class="dhead"><b class="ctitle"></b><button type="button" class="cp rm"></button></div>';
@@ -1213,6 +1218,7 @@ function onVinDecode(card) {
     vf(card, 'drive').value = i.drive || ''; vf(card, 'plant').value = i.plant || '';
     vf(card, 'engine').value = [i.engineCyl && i.engineCyl + ' cyl', i.engineL && i.engineL + ' L', i.engineHp && i.engineHp + ' hp'].filter(Boolean).join(' · ');
     vf(card, 'trans').value = [i.transmission, i.transSpeeds].filter(Boolean).join(' · ');
+    fitAreas(card.el);
     status.innerHTML = r.localFallback
       ? '<span class="hint">' + t('vinLocalFallback') + '</span>'
       : '<span class="ok">' + t('vinOk') + '</span>';
@@ -2422,6 +2428,11 @@ document.addEventListener('DOMContentLoaded', function () {
   document.querySelectorAll('[data-tab-btn]').forEach(function (b) {
     b.addEventListener('click', function () { applyTab(b.getAttribute('data-tab-btn')); });
   });
+  window.addEventListener('resize', function () { fitAreas(document); });
+  document.addEventListener('toggle', function (ev) {
+    var d = ev.target;
+    if (d && d.tagName === 'DETAILS' && d.open) fitAreas(d); // 折叠区展开后重算里面的多行框（关着时长内容进来量不到高）
+  }, true);
   applyTab('driver');
   initLib();
   initEval();

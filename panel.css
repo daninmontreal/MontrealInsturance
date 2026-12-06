@@ -19,8 +19,8 @@ header .sub { margin: 0 0 10px; color: #667; font-size: 12px; }
 .grid2, .ftab { border: 1px solid #d8e0da; border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
 .grid2 .fld, .ftab .fld { border: none; border-radius: 0; border-bottom: 1px solid #d8e0da; margin-bottom: 0; }
 .grid2 .fld:last-child, .ftab .fld:last-child { border-bottom: none; }
-.vincell { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding-right: 7px; }
-.vincell input { flex: 1; min-width: 0; border: none; background: transparent; padding: 8px 0 8px 7px; font-size: 14px; outline: none; color: #1c2733; }
+.vincell { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-right: 7px; }
+.vincell input { flex: 1 1 170px; min-width: 0; border: none; background: transparent; padding: 8px 0 8px 7px; font-size: 14px; outline: none; color: #1c2733; }
 .vincell .btn { flex: none; }
 .btn {
   border: 1px solid #0b6e4f; color: #0b6e4f; background: #eef5f1;
