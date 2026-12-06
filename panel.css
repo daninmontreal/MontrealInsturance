@@ -10,14 +10,18 @@ header .sub { margin: 0 0 10px; color: #667; font-size: 12px; }
   padding: 12px; margin-bottom: 12px;
 }
 .card h2 { font-size: 15px; margin: 0 0 10px; }
-.fld { display: block; margin-bottom: 8px; }
-.fld span { display: block; font-size: 12px; color: #55606a; margin-bottom: 3px; }
-.fld input {
-  width: 100%; padding: 7px 8px; border: 1px solid #c4cfc9; border-radius: 6px;
-  font-size: 14px; background: #fff;
-}
-.fld input:focus { outline: 2px solid #0b6e4f55; border-color: #0b6e4f; }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* 表格样式：一行一条，左格字段名、右格填内容（与 CourtiaQC 统一） */
+.fld { display: flex; align-items: stretch; flex-wrap: wrap; min-width: 0; background: #fff; border: 1px solid #d8e0da; border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
+.fld:focus-within { background: #f7fbf9; }
+.fld > span:first-child { flex: 0 0 30%; background: #eef4f1; font-size: 12.5px; font-weight: 600; color: #33413a; padding: 8px 7px; display: flex; align-items: center; border-right: 1px solid #d8e0da; }
+.fld input, .fld select, .fld textarea { flex: 1; min-width: 0; border: none; border-radius: 0; background: transparent; padding: 8px 7px; font-size: 14px; outline: none; color: #1c2733; }
+.fld textarea { resize: none; overflow: hidden; line-height: 1.35; font-family: inherit; }
+.grid2, .ftab { border: 1px solid #d8e0da; border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
+.grid2 .fld, .ftab .fld { border: none; border-radius: 0; border-bottom: 1px solid #d8e0da; margin-bottom: 0; }
+.grid2 .fld:last-child, .ftab .fld:last-child { border-bottom: none; }
+.vincell { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding-right: 7px; }
+.vincell input { flex: 1; min-width: 0; border: none; background: transparent; padding: 8px 0 8px 7px; font-size: 14px; outline: none; color: #1c2733; }
+.vincell .btn { flex: none; }
 .btn {
   border: 1px solid #0b6e4f; color: #0b6e4f; background: #eef5f1;
   border-radius: 6px; padding: 7px 10px; font-size: 13px; cursor: pointer;
@@ -75,14 +79,10 @@ footer { margin-bottom: 8px; }
 section.card.tab-hidden { display: none; }
 .layout-label { font-size: 12px; color: #5f6368; white-space: nowrap; }
 .driver { border: 1px solid #e3e6ea; border-radius: 8px; padding: 8px; margin: 8px 0; }
-.photobox {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  border: 1.5px dashed #0b6e4f88; background: #eef5f1; color: #0b6e4f;
-  border-radius: 8px; padding: 12px; margin-bottom: 8px; cursor: pointer;
-  font-size: 14px; text-align: center;
-}
-.photobox:active { background: #dcefe5; }
-.photobox.done { border-style: solid; background: #e2f2e9; }
+.photobox { cursor: pointer; }
+.photobox .photocell { flex: 1; display: flex; align-items: center; justify-content: center; border: 1.5px dashed #0b6e4f88; background: #eef5f1; color: #0b6e4f; border-radius: 7px; margin: 5px 7px; padding: 7px; font-size: 15px; }
+.photobox:active .photocell { background: #dcefe5; }
+.photobox.done .photocell { border-style: solid; background: #e2f2e9; }
 .sr-only { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 .dhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 #exportCsv { margin-top: 8px; }
@@ -131,10 +131,12 @@ section.card.tab-hidden { display: none; }
 .vfield { background: #f7f9f8; border: 1px solid #e3eae6; border-radius: 7px; padding: 4px 7px; }
 .vfield label { display: block; font-size: 10.5px; color: #55606a; }
 .vfield b { font-size: 13px; }
-.fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
-.ff { display: block; }
-.ff > span:first-child { display: block; font-size: 11.5px; color: #55606a; margin-bottom: 3px; }
-.ff input, .ff select { width: 100%; padding: 7px; border: 1px solid #c3cec7; border-radius: 7px; font-size: 13.5px; background: #fff; }
+.fgrid { border: 1px solid #d8e0da; border-radius: 8px; overflow: hidden; margin-top: 6px; }
+.ff { display: flex; align-items: stretch; min-width: 0; background: #fff; border-bottom: 1px solid #d8e0da; }
+.ff:last-child { border-bottom: none; }
+.ff > span:first-child { flex: 0 0 34%; background: #eef4f1; font-size: 12px; font-weight: 600; color: #33413a; padding: 8px 7px; display: flex; align-items: center; border-right: 1px solid #d8e0da; }
+.ff input, .ff select { flex: 1; min-width: 0; border: none; border-radius: 0; background: transparent; padding: 8px 7px; font-size: 13.5px; outline: none; color: #1c2733; }
+.ff .faqrow { flex: 1; align-items: center; padding: 4px 7px; }
 .faqrow { display: flex; gap: 6px; }
 .ftoggle { flex: 1; padding: 7px 0; border: 1px solid #c3cec7; border-radius: 7px; background: #fff; font-size: 13.5px; font-weight: 700; color: #55606a; cursor: pointer; }
 .ftoggle.on { background: #0b6e4f; border-color: #0b6e4f; color: #fff; }
@@ -142,3 +144,9 @@ section.card.tab-hidden { display: none; }
 .eval-body > .est-box { margin-top: 8px; }
 .eval-body > .est-box:empty { display: none; }
 .est-box .esttotal { border-top: 1px solid #dde5e1; margin-top: 5px; padding-top: 7px; font-size: 15px; }
+.dlg { position: fixed; inset: 0; background: rgba(20, 30, 26, .45); display: flex; align-items: center; justify-content: center; z-index: 80; }
+.dlg[hidden] { display: none; }
+.dlg-box { background: #fff; color: #1c2b26; border-radius: 12px; padding: 16px; width: min(92vw, 560px); max-height: 88vh; overflow: auto; }
+.dlg-box h3 { margin: 0 0 6px; font-size: 16px; }
+.dlg-box textarea { width: 100%; border: 1px solid #c8d4cf; border-radius: 8px; padding: 9px; font-size: 13px; }
+.dlg-btns { justify-content: flex-end; margin-top: 10px; }

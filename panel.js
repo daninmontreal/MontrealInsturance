@@ -902,9 +902,10 @@ function addDriver() {
   var card = { id: 'd' + (++cardSeq), el: document.createElement('div') };
   card.el.className = 'driver';
   card.el.innerHTML = cardHeadHtml() +
-    '<label class="photobox"><span>📷</span><span data-i18n="cardPhotoLabel">驾照正面照片</span>' +
+    '<div class="grid2">' +
+    '<label class="fld photobox"><span data-i18n="cardPhotoLabel">驾照正面照片</span><span class="photocell">📷</span>' +
     '<input type="file" class="front-file sr-only" accept="image/*"></label>' +
-    '<div class="grid2">' + gridHtml(DRIVER_FIELDS, 'df') + '</div>' +
+    gridHtml(DRIVER_FIELDS, 'df') + '</div>' +
     '<div class="dwarnings"></div>';
   I.applyToDocument(card.el);
   bindRemove(card.el.querySelector('.rm'), 'drivers', card);
@@ -933,6 +934,7 @@ function fillDriverCard(card, record, warnings) {
     d.textContent = '⚠ ' + (msg !== x ? msg : x);
     w.appendChild(d);
   });
+  fitAreas(card.el);
 }
 function driverCardValues(card) {
   var rec = {};
@@ -1062,11 +1064,16 @@ var PROP_FIELDS = [
 ];
 function vf(card, f) { return card.el.querySelector('[data-vf="' + f + '"]'); }
 function pf(card, f) { return card.el.querySelector('[data-pf="' + f + '"]'); }
+var GRID_LONG = { df: { address: 1 }, pf: { owner: 1, mortgage: 1, note: 1 }, vf: {} };
 function gridHtml(fields, attr) {
+  var longs = GRID_LONG[attr] || {};
   return fields.map(function (d) {
+    if (longs[d[0]]) return '<label class="fld"><span data-i18n="' + d[1] + '"></span><textarea data-' + attr + '="' + d[0] + '" rows="1"></textarea></label>';
     return '<label class="fld"><span data-i18n="' + d[1] + '"></span><input data-' + attr + '="' + d[0] + '" type="text"></label>';
   }).join('');
 }
+function fitArea(ta) { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 3) + 'px'; }
+function fitAreas(root) { (root || document).querySelectorAll('textarea').forEach(function (ta) { if (ta.id !== 'ocrRawText') fitArea(ta); }); }
 function cardHeadHtml() {
   return '<div class="dhead"><b class="ctitle"></b><button type="button" class="cp rm"></button></div>';
 }
@@ -1099,9 +1106,9 @@ function addVehicle() {
   var card = { id: 'v' + (++cardSeq), vin: '', el: document.createElement('div') };
   card.el.className = 'driver';
   card.el.innerHTML = cardHeadHtml() +
-    '<label class="fld"><span data-i18n="vinLabel"></span>' +
-    '<input class="vin-input" type="text" data-i18n-ph="vinPh" autocomplete="off" spellcheck="false"></label>' +
-    '<button type="button" class="btn vin-btn" data-i18n="vinBtn"></button>' +
+    '<div class="ftab"><label class="fld"><span data-i18n="vinLabel"></span>' +
+    '<span class="vincell"><input class="vin-input" type="text" data-i18n-ph="vinPh" autocomplete="off" spellcheck="false">' +
+    '<button type="button" class="btn vin-btn" data-i18n="vinBtn"></button></span></label></div>' +
     '<div class="result vin-status"></div>' +
     '<details class="adv" open><summary data-i18n="vehCardSummary"></summary>' +
     '<div class="grid2">' + gridHtml(VEHICLE_FIELDS, 'vf') + '</div></details>';
@@ -1705,11 +1712,11 @@ function addProperty() {
   var card = { id: 'p' + (++cardSeq), lastInfo: null, el: document.createElement('div') };
   card.el.className = 'driver';
   card.el.innerHTML = cardHeadHtml() +
-    '<label class="fld"><span data-i18n="addrLabel"></span>' +
-    '<input class="prop-addr" type="text" data-i18n-ph="addrPh" autocomplete="off"></label>' +
+    '<div class="ftab"><label class="fld"><span data-i18n="addrLabel"></span>' +
+    '<textarea class="prop-addr" rows="1" data-i18n-ph="addrPh" autocomplete="off"></textarea></label>' +
     '<label class="fld"><span data-i18n="pcLabel"></span>' +
-    '<input class="prop-pc" type="text" data-i18n-ph="pcPh" autocomplete="off" spellcheck="false"></label>' +
-    '<button type="button" class="btn prop-pc-btn" data-i18n="pcBtn"></button>' +
+    '<span class="vincell"><input class="prop-pc" type="text" data-i18n-ph="pcPh" autocomplete="off" spellcheck="false">' +
+    '<button type="button" class="btn prop-pc-btn" data-i18n="pcBtn"></button></span></label></div>' +
     '<div class="result prop-pc-list pclist"></div>' +
     '<button type="button" class="btn primary prop-query" data-i18n="propQueryBtn"></button>' +
     '<div class="result prop-status"></div><div class="result ew-status"></div>' +
@@ -1788,6 +1795,7 @@ function applyPostalPick(card, a) {
   if (cityName) addr += ', ' + cityName;
   if (pcFmt) addr += ' ' + pcFmt;
   card.el.querySelector('.prop-addr').value = addr;
+  fitAreas(card.el);
   card.el.querySelector('.prop-pc-list').innerHTML = '';
   card._pcHits = null;
   return onPropQuery(card);
@@ -1922,6 +1930,7 @@ function applyMamhInfo(card, mr) {
   if (mr.canonical) html += '<div>' + t('canonPrefix') + mr.canonical + '</div>';
   html += '<div>' + (isAgglo(mr.muniCode) ? t('step2Mtl') : t('step2Other')) + '</div>';
   setPropStatus(card, html);
+  fitAreas(card.el);
 }
 
 /* 名册提取：待查地址带上房产卡 id 留给内容脚本，结果按 id 回填到同一张卡 */
@@ -1981,6 +1990,7 @@ function applyEwResult(data, propId) {
   if (data.lot) appendNote(card, t('noteLot') + data.lot, data.lot);
   if (data.matricule) appendNote(card, t('noteMatricule') + data.matricule, data.matricule);
   setEwStatus(card, '<span class="ok">' + t('ewReceived') + '</span>');
+  fitAreas(document);
 }
 
 var LINKS = {
@@ -2099,6 +2109,7 @@ function restoreCards(data) {
   });
   es.forEach(function (e, i) { if (e) setEvalCollapsed(createdEvals[i], !!e.collapsed); });
   renumberCards();
+  fitAreas(document);
 }
 
 /* ---------- 复制全部 / CSV ---------- */
@@ -2372,6 +2383,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var ta = $('ocrRawText');
     ta.style.display = ta.style.display === 'none' ? '' : 'none';
   });
+  document.addEventListener('input', function (e) { if (e.target && e.target.tagName === 'TEXTAREA' && e.target.id !== 'ocrRawText') fitArea(e.target); });
   $('licNum').addEventListener('input', onLicenceInput);
   $('ccBtn').addEventListener('click', onCrossCheck);
   $('addDriver').addEventListener('click', function () { addDriver(); });
@@ -2382,8 +2394,34 @@ document.addEventListener('DOMContentLoaded', function () {
   addVehicle();
   addProperty();
   addEval();
+  // 桌面版测试默认值（仅扩展页上下文生效；手机版外壳嵌在网页里、协议不同，不受影响）：
+  // 首张房产卡预填测试地址、首张车辆卡预填测试 VIN 并自动解码，省得每次测试手输
+  try {
+    if (location.protocol === 'chrome-extension:') {
+      var pa0 = state.props[0] && state.props[0].el.querySelector('.prop-addr');
+      if (pa0 && !pa0.value) pa0.value = '766 av Johnson, Mont-Royal, H4P 1C3';
+      var vc0 = state.vehicles[0];
+      var vi0 = vc0 && vc0.el.querySelector('.vin-input');
+      if (vi0 && !vi0.value) { vi0.value = 'WP1AA2AY3MDA05580'; onVinDecode(vc0); }
+    }
+  } catch (e) {}
   $('copyAll').addEventListener('click', onCopyAll);
   $('exportCsv').addEventListener('click', onExportXlsx);
+  $('pasteImport').addEventListener('click', function () {
+    $('importDlg').hidden = false;
+    $('importText').focus();
+  });
+  $('importCancel').addEventListener('click', function () { $('importDlg').hidden = true; });
+  $('importDo').addEventListener('click', function () {
+    var counts = importIntakeText($('importText').value);
+    $('importDlg').hidden = true;
+    $('importText').value = '';
+    var parts = [];
+    if (counts.drivers) parts.push(counts.drivers + ' ' + t('impDriver'));
+    if (counts.vehicles) parts.push(counts.vehicles + ' ' + t('impVehicle'));
+    if (counts.properties) parts.push(counts.properties + ' ' + t('impProperty'));
+    toast(parts.length ? t('importDone') + '：' + parts.join(' · ') : t('importNone'));
+  });
 
   // 名册提取结果：消息 + session 暂存双通道（带 propId 路由到对应的房产卡）
   if (window.chrome && chrome.runtime && chrome.runtime.onMessage) {
@@ -2408,4 +2446,100 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 /* 测试钩子（无副作用） */
-window.QCPanelTest = { buildCsv: buildCsv, buildXlsx: buildXlsx, buildSheets: buildSheets, state: state, applyEwResult: applyEwResult, serializeCards: serializeCards, restoreCards: restoreCards, addDriver: addDriver, addDriverRecord: addDriverRecord, driverCardValues: driverCardValues, QCLib: QCLib, libImportPack: libImportPack, unzipPackFiles: unzipPackFiles, expandImportFile: expandImportFile, importFileEach: importFileEach, forEachZipPack: forEachZipPack, onPostalSearch: onPostalSearch, applyPostalPick: applyPostalPick, addCardDriverFromTab: addCardDriverFromTab, driverForEstimate: driverForEstimate, onEstimate: onEstimate, addEval: addEval, linkEvalVehicle: linkEvalVehicle, onEvalRiskLookup: onEvalRiskLookup, setEvalDB: function (db) { evalDB = db; } };
+/* ---------- 客户在线表单：粘贴导入（独立表单页复制出的文字 → 自动建卡） ---------- */
+var INTAKE_LABEL_MAP = {};
+(function () {
+  function reg(field, labels) {
+    labels.forEach(function (s) { INTAKE_LABEL_MAP[s.toLowerCase()] = field; });
+  }
+  reg('surname', ['姓', 'Nom de famille', 'Last name']);
+  reg('firstname', ['名', 'Prénom', 'First name']);
+  reg('dob', ['出生日期', 'Date de naissance', 'Date of birth']);
+  reg('number', ['驾照号', 'N° de permis', 'Licence number', 'Licence no.']);
+  reg('sex', ['性别', 'Sexe', 'Sex']);
+  reg('address', ['地址', 'Adresse', 'Address']);
+  reg('city', ['城市', 'Ville', 'City']);
+  reg('postal', ['邮编', 'Code postal', 'Postal code']);
+  reg('vin', ['VIN', 'NIV']);
+  reg('plate', ['车牌', "Plaque d'immatriculation", 'Plaque', 'Plate']);
+  reg('heating', ['供暖方式', '供暖', 'Mode de chauffage', 'Heating']);
+  reg('oiltank', ['油箱年份', "Année du réservoir d'huile", 'Oil tank year']);
+  reg('roof', ['房顶年份', 'Année de la toiture', 'Roof year']);
+  reg('mortgage', ['贷款银行', 'Créancier hypothécaire', 'Mortgage lender']);
+})();
+var INTAKE_SEX_MAP = { '男': '男', '女': '女', 'homme': '男', 'femme': '女', 'male': '男', 'female': '女', 'm': '男', 'f': '女' };
+function parseIntakeText(text) {
+  var out = { drivers: [], vehicles: [], properties: [] };
+  if (!text) return out;
+  var sec = 'drivers', cur = null;
+  function ensure() { if (!cur) { cur = {}; out[sec].push(cur); } return cur; }
+  String(text).split(/\r?\n/).forEach(function (raw) {
+    var line = raw.trim();
+    if (!line) return;
+    var low = line.toLowerCase();
+    var hasColon = /[:：]/.test(line);
+    if (!hasColon && /(驾驶员|conducteur|driver)/.test(low)) { sec = 'drivers'; cur = null; return; }
+    if (!hasColon && /(车辆|véhicule|vehicule|vehicle)/.test(low)) { sec = 'vehicles'; cur = null; return; }
+    if (!hasColon && /(房产|propriété|propriete|property)/.test(low)) { sec = 'properties'; cur = null; return; }
+    var m = line.match(/^(.{1,30}?)\s*[:：]\s*(.+)$/);
+    if (!m) return;
+    var field = INTAKE_LABEL_MAP[m[1].trim().toLowerCase()];
+    if (!field) return;
+    var val = m[2].trim();
+    if (!val) return;
+    if (field === 'sex') val = INTAKE_SEX_MAP[val.toLowerCase()] || val;
+    ensure()[field] = val;
+  });
+  return out;
+}
+function importIntakeText(text, opts) {
+  var parsed = parseIntakeText(text);
+  var counts = { drivers: 0, vehicles: 0, properties: 0 };
+  function setVal(inp, val) {
+    if (!inp || !val) return;
+    inp.value = val;
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  parsed.drivers.forEach(function (d) {
+    if (!d.surname && !d.firstname && !d.number && !d.dob) return;
+    var card = addDriver();
+    ['surname', 'firstname', 'number', 'dob', 'sex', 'address', 'city', 'postal'].forEach(function (k) {
+      setVal(df(card, k), d[k]);
+    });
+    counts.drivers++;
+  });
+  parsed.vehicles.forEach(function (v) {
+    if (!v.vin && !v.plate) return;
+    var card = addVehicle();
+    setVal(vf(card, 'plate'), v.plate);
+    if (v.vin) {
+      var vinIn = card.el.querySelector('.vin-input');
+      vinIn.value = v.vin.toUpperCase().replace(/\s+/g, '');
+      if (!opts || opts.decode !== false) {
+        try { card.el.querySelector('.vin-btn').click(); } catch (e) {}
+      }
+    }
+    counts.vehicles++;
+  });
+  parsed.properties.forEach(function (p) {
+    if (!p.address && !p.postal) return;
+    var card = addProperty();
+    var addr = p.address || '';
+    if (p.city) addr += (addr ? ', ' : '') + p.city;
+    if (p.postal) addr += ' ' + p.postal;
+    setVal(card.el.querySelector('.prop-addr'), addr);
+    setVal(card.el.querySelector('.prop-pc'), p.postal);
+    setVal(pf(card, 'mortgage'), p.mortgage);
+    var notes = [];
+    if (p.heating) notes.push('供暖：' + p.heating);
+    if (p.oiltank) notes.push('油箱年份：' + p.oiltank);
+    if (p.roof) notes.push('房顶年份：' + p.roof);
+    if (notes.length) setVal(pf(card, 'note'), notes.join('；'));
+    counts.properties++;
+  });
+  return counts;
+  fitAreas(document);
+}
+
+window.QCPanelTest = { buildCsv: buildCsv, buildXlsx: buildXlsx, buildSheets: buildSheets, state: state, applyEwResult: applyEwResult, serializeCards: serializeCards, restoreCards: restoreCards, addDriver: addDriver, addDriverRecord: addDriverRecord, driverCardValues: driverCardValues, QCLib: QCLib, libImportPack: libImportPack, unzipPackFiles: unzipPackFiles, expandImportFile: expandImportFile, importFileEach: importFileEach, forEachZipPack: forEachZipPack, onPostalSearch: onPostalSearch, applyPostalPick: applyPostalPick, addCardDriverFromTab: addCardDriverFromTab, driverForEstimate: driverForEstimate, onEstimate: onEstimate, addEval: addEval, linkEvalVehicle: linkEvalVehicle, onEvalRiskLookup: onEvalRiskLookup, parseIntakeText: parseIntakeText, importIntakeText: importIntakeText, setEvalDB: function (db) { evalDB = db; } };
