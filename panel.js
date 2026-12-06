@@ -28,7 +28,7 @@ var LABEL2KEY = {
   '发证日期': 'issue', '到期日期': 'expiry', '地址': 'address', '城市': 'city', '省份': 'province',
   '邮编': 'postal', '性别': 'sex', '身高': 'height', '眼睛颜色': 'eyes', '驾照等级': 'class'
 };
-var DRIVER_KEYS = ['surname', 'firstname', 'midname', 'number', 'dob', 'sex', 'class', 'issue', 'expiry', 'address', 'city', 'province', 'postal', 'height', 'eyes'];
+var DRIVER_KEYS = ['surname', 'firstname', 'midname', 'number', 'dob', 'sex', 'class', 'issue', 'expiry', 'address', 'city', 'province', 'postal', 'height', 'eyes', 'cnYears', 'qcYears', 'demerit', 'telematics'];
 var DRIVER_FIELDS = DRIVER_KEYS.map(function (k) { return [k, 'f_' + k, '']; });
 
 /* ---------- 通用 ---------- */
@@ -554,7 +554,7 @@ function refreshLibSummary() {
  * 内存教训（2026-12-05，手机实测）：全省 zip 解开后约 440 MB，旧版把所有包同时
  * 攒在内存里，手机浏览器导入到邮编第 2 包时被系统杀掉。现在改成流式：
  * forEachZipPack 解压一个 → 交给导入 → 释放，再解下一个，峰值只有单个包。 */
-function zipPackEntries(file) {
+function zipEntries(file) {
   return file.arrayBuffer().then(function (ab) {
     var bytes = new Uint8Array(ab);
     var dv = new DataView(ab);
@@ -570,17 +570,68 @@ function zipPackEntries(file) {
       if (p + 46 > bytes.length || dv.getUint32(p, true) !== 0x02014b50) break;
       var nlen = dv.getUint16(p + 28, true);
       var name = new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nlen));
-      if (/\.pack$/i.test(name)) {
-        entries.push({
-          name: name.split('/').pop(),
-          method: dv.getUint16(p + 10, true),
-          csize: dv.getUint32(p + 20, true),
-          lho: dv.getUint32(p + 42, true)
-        });
-      }
+      entries.push({
+        name: name,
+        method: dv.getUint16(p + 10, true),
+        csize: dv.getUint32(p + 20, true),
+        lho: dv.getUint32(p + 42, true)
+      });
       p += 46 + nlen + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
     }
     return { bytes: bytes, dv: dv, entries: entries };
+  });
+}
+function zipPackEntries(file) {
+  return zipEntries(file).then(function (ctx) {
+    ctx.entries = ctx.entries.filter(function (e) { return /\.pack$/i.test(e.name); }).map(function (e) {
+      return { name: e.name.split('/').pop(), method: e.method, csize: e.csize, lho: e.lho };
+    });
+    return ctx;
+  });
+}
+/* 客户表格文件（.xlsx）→ 与粘贴文本同格式的「标签：值」文本，再走粘贴导入。 */
+function sheetXmlToText(xml, ssXml) {
+  var shared = [];
+  if (ssXml) {
+    var sd = new DOMParser().parseFromString(ssXml, 'text/xml');
+    var sis = sd.getElementsByTagName('si');
+    for (var i = 0; i < sis.length; i++) {
+      var ts = sis[i].getElementsByTagName('t'), txt = '';
+      for (var j = 0; j < ts.length; j++) txt += ts[j].textContent;
+      shared.push(txt);
+    }
+  }
+  var doc = new DOMParser().parseFromString(xml, 'text/xml');
+  var rows = doc.getElementsByTagName('row'), lines = [];
+  for (var r = 0; r < rows.length; r++) {
+    var cs = rows[r].getElementsByTagName('c'), cells = [];
+    for (var c = 0; c < cs.length; c++) {
+      var cell = cs[c], v = '';
+      if (cell.getAttribute('t') === 's') {
+        var vv = cell.getElementsByTagName('v')[0];
+        v = vv ? (shared[parseInt(vv.textContent, 10)] || '') : '';
+      } else {
+        var cts = cell.getElementsByTagName('t');
+        if (cts.length) { v = ''; for (var q = 0; q < cts.length; q++) v += cts[q].textContent; }
+        else { var v2 = cell.getElementsByTagName('v')[0]; v = v2 ? v2.textContent : ''; }
+      }
+      cells.push(v);
+    }
+    var a = (cells[0] || '').trim(), b = (cells[1] || '').trim();
+    if (a) lines.push(b ? a + '：' + b : a);
+  }
+  return lines.join('\n');
+}
+function xlsxToText(file) {
+  return zipEntries(file).then(function (ctx) {
+    var sheetE = null, ssE = null;
+    ctx.entries.forEach(function (e) {
+      if (/^xl\/worksheets\/sheet1\.xml$/i.test(e.name)) sheetE = e;
+      if (/^xl\/sharedStrings\.xml$/i.test(e.name)) ssE = e;
+    });
+    if (!sheetE) throw new Error('no worksheet in xlsx');
+    function text(e) { return e ? extractZipPack(ctx, e).then(function (f) { return f.text(); }) : Promise.resolve(''); }
+    return Promise.all([text(sheetE), text(ssE)]).then(function (xs) { return sheetXmlToText(xs[0], xs[1]); });
   });
 }
 function extractZipPack(ctx, e) {
@@ -917,11 +968,15 @@ function addDriver() {
 }
 function driverDisplayValue(k, v) {
   // 性别/眼睛颜色是类别词：按当前界面语言显示（解析器/快照存的是中文基准值）
-  return (k === 'sex' || k === 'eyes') ? I.mapValue(v) : v;
+  return (k === 'sex' || k === 'eyes' || k === 'demerit' || k === 'telematics') ? I.mapValue(v) : v;
 }
 function fillDriverCard(card, record, warnings) {
   DRIVER_KEYS.forEach(function (k) {
-    if (record && record[k]) df(card, k).value = driverDisplayValue(k, record[k]);
+    if (record && record[k]) {
+      var el = df(card, k);
+      if (el.tagName === 'SELECT') el.value = record[k];
+      else el.value = driverDisplayValue(k, record[k]);
+    }
   });
   var pb = card.el.querySelector('.photobox');
   if (pb) pb.classList.add('done');
@@ -1060,14 +1115,33 @@ var PROP_FIELDS = [
   ['year', 'p_year', ''], ['area', 'p_area', ' m²'], ['floors', 'p_floors', ''], ['units', 'p_units', ''],
   ['bunits', 'p_bunits', ''],
   ['lot', 'p_lot', ' m²'], ['valB', 'p_valB', '$'], ['valL', 'p_valL', '$'],
-  ['owner', 'p_owner', ''], ['mortgage', 'p_mortgage', ''], ['note', 'p_note', '']
+  ['owner', 'p_owner', ''], ['buydate', 'p_buydate', ''], ['bathrooms', 'p_bathrooms', ''],
+  ['heating', 'p_heating', ''], ['oiltank', 'p_oiltank', ''], ['roof', 'p_roof', ''], ['rooftype', 'p_rooftype', ''],
+  ['elecMat', 'p_elecMat', ''], ['elecYear', 'p_elecYear', ''], ['plumbMat', 'p_plumbMat', ''], ['plumbYear', 'p_plumbYear', ''],
+  ['garage', 'p_garage', ''], ['mortgage', 'p_mortgage', ''], ['mortgageAddr', 'p_mortgageAddr', ''], ['note', 'p_note', '']
 ];
 function vf(card, f) { return card.el.querySelector('[data-vf="' + f + '"]'); }
 function pf(card, f) { return card.el.querySelector('[data-pf="' + f + '"]'); }
-var GRID_LONG = { df: { address: 1 }, pf: { owner: 1, mortgage: 1, note: 1 }, vf: {} };
+var GRID_LONG = { df: { address: 1 }, pf: { owner: 1, mortgage: 1, mortgageAddr: 1, note: 1 }, vf: {} };
+var GRID_SELECT = { df: { demerit: 'yn', telematics: 'yn' }, pf: { heating: 'heating', rooftype: 'rooftype', elecMat: 'elec', plumbMat: 'plumb', garage: 'yn' } };
+var SELECT_OPTS = {
+  yn: [['否', 'facNo'], ['是', 'facYes']],
+  heating: [['电暖', 'h_elec'], ['燃油', 'h_oil'], ['天然气', 'h_gas'], ['热泵', 'h_pump'], ['木柴', 'h_wood'], ['双能源', 'h_dual'], ['地热', 'h_geo'], ['其他', 'h_other']],
+  rooftype: [['平屋顶', 'roof_flat'], ['斜屋顶', 'roof_sloped']],
+  elec: [['铜线', 'el_copper'], ['铝线', 'el_alu'], ['瓷管布线（老式）', 'el_knob']],
+  plumb: [['铜管', 'pl_copper'], ['PEX', 'pl_pex'], ['PVC/塑料', 'pl_pvc'], ['镀锌钢', 'pl_galv'], ['铅管', 'pl_lead']]
+};
+var GRID_DATE = { pf: { buydate: 1 } };
+var GRID_YEAR = { pf: { oiltank: 1, roof: 1, elecYear: 1, plumbYear: 1 } };
 function gridHtml(fields, attr) {
   var longs = GRID_LONG[attr] || {};
+  var sels = GRID_SELECT[attr] || {};
+  var dates = GRID_DATE[attr] || {};
+  var years = GRID_YEAR[attr] || {};
   return fields.map(function (d) {
+    if (sels[d[0]]) return '<label class="fld"><span data-i18n="' + d[1] + '"></span><select data-' + attr + '="' + d[0] + '"><option value=""></option>' + SELECT_OPTS[sels[d[0]]].map(function (o) { return '<option value="' + o[0] + '">' + t(o[1]) + '</option>'; }).join('') + '</select></label>';
+    if (dates[d[0]]) return '<label class="fld"><span data-i18n="' + d[1] + '"></span><input type="date" data-' + attr + '="' + d[0] + '"></label>';
+    if (years[d[0]]) { var yo = '<option value=""></option>'; for (var y = new Date().getFullYear(); y >= 1950; y--) yo += '<option value="' + y + '">' + y + '</option>'; return '<label class="fld"><span data-i18n="' + d[1] + '"></span><select data-' + attr + '="' + d[0] + '">' + yo + '</select></label>'; }
     if (longs[d[0]]) return '<label class="fld"><span data-i18n="' + d[1] + '"></span><textarea data-' + attr + '="' + d[0] + '" rows="1"></textarea></label>';
     return '<label class="fld"><span data-i18n="' + d[1] + '"></span><input data-' + attr + '="' + d[0] + '" type="text"></label>';
   }).join('');
@@ -1243,7 +1317,7 @@ function renderEstPill(card) {
 /* ---------- 评估因素（公里数 / 用途 / 免赔额 / 附加险 / 违章·理赔 / 车房同保） ----------
  * 先采集、进导出，供后续按真实报价校准；暂不改变粗估数字。 */
 function factorDefaults() {
-  return { km: '', use: '', dedColl: '', dedComp: '', faq20a: false, faq27: false, tickets: '', claims: '', bundle: '' };
+  return { km: '', use: '', ded: '', faq20a: false, faq27: false, tickets: '', claims: '', bundle: '' };
 }
 function setOptions(sel, pairs, val) {
   sel.innerHTML = pairs.map(function (p) {
@@ -1256,8 +1330,7 @@ function applyFactorsToCard(card) {
   var q = function (cls) { return card.el.querySelector(cls); };
   q('.fac-km').value = F.km || '';
   q('.fac-use').value = F.use || '';
-  q('.fac-dedcoll').value = F.dedColl || '';
-  q('.fac-dedcomp').value = F.dedComp || '';
+  q('.fac-ded').value = F.ded || F.dedColl || '';
   q('.fac-tickets').value = F.tickets || '';
   q('.fac-claims').value = F.claims || '';
   q('.fac-bundle').value = F.bundle || '';
@@ -1283,7 +1356,7 @@ function wireEvalFactors(card) {
   }
   bindSel('.fac-use', 'use'); bindSel('.fac-tickets', 'tickets');
   bindSel('.fac-claims', 'claims'); bindSel('.fac-bundle', 'bundle');
-  bindNum('.fac-dedcoll', 'dedColl'); bindNum('.fac-dedcomp', 'dedComp');
+  bindNum('.fac-ded', 'ded');
   function bindFaq(cls, key) {
     q(cls).addEventListener('click', function () {
       card.factors[key] = !card.factors[key];
@@ -1320,8 +1393,7 @@ function addEval() {
     '<div class="fgrid">' +
     '<label class="ff"><span data-i18n="facKm"></span><input class="fac-km" type="number" inputmode="numeric" min="0" step="1000"></label>' +
     '<label class="ff"><span data-i18n="facUse"></span><select class="fac-use"></select></label>' +
-    '<label class="ff"><span data-i18n="facDedColl"></span><input class="fac-dedcoll" type="number" inputmode="numeric" min="0" step="50"></label>' +
-    '<label class="ff"><span data-i18n="facDedComp"></span><input class="fac-dedcomp" type="number" inputmode="numeric" min="0" step="50"></label>' +
+    '<label class="ff"><span data-i18n="facDed"></span><input class="fac-ded" type="number" inputmode="numeric" min="0" step="50"></label>' +
     '<label class="ff"><span data-i18n="facTickets"></span><select class="fac-tickets"></select></label>' +
     '<label class="ff"><span data-i18n="facClaims"></span><select class="fac-claims"></select></label>' +
     '<label class="ff"><span data-i18n="facBundle"></span><select class="fac-bundle"></select></label>' +
@@ -2236,7 +2308,7 @@ function sheetData() {
     t('evalSheetModel'), t('idxCollision'), t('idxComp'), t('idxDcpd'), t('idxTheft'),
     t('evalDrvPrimary'), t('evalSheetOthers'), t('evalSheetRegion'),
     t('estLiability'), t('estCollision'), t('estComp'), t('estTotal'), t('estRange'),
-    t('facKm'), t('facUse'), t('facDedColl'), t('facDedComp'), t('facFaq'), t('facTickets'), t('facClaims'), t('facBundle')];
+    t('facKm'), t('facUse'), t('facDed'), t('facFaq'), t('facTickets'), t('facClaims'), t('facBundle')];
   var eEnts = state.evals.map(function (ec) {
     var vc = findEvalVehicle(ec);
     var row = ec.riskRow;
@@ -2263,8 +2335,7 @@ function sheetData() {
       det ? ('$' + num(det.low) + ' – $' + num(det.high)) : '',
       ec.factors && ec.factors.km ? Number(ec.factors.km) || ec.factors.km : '',
       ec.factors ? ({ pleasure: t('facUsePleasure'), commute: t('facUseCommute'), business: t('facUseBusiness') })[ec.factors.use] || '' : '',
-      ec.factors && ec.factors.dedColl ? Number(ec.factors.dedColl) || ec.factors.dedColl : '',
-      ec.factors && ec.factors.dedComp ? Number(ec.factors.dedComp) || ec.factors.dedComp : '',
+      ec.factors && (ec.factors.ded || ec.factors.dedColl) ? Number(ec.factors.ded || ec.factors.dedColl) || (ec.factors.ded || ec.factors.dedColl) : '',
       ec.factors ? [ec.factors.faq20a ? '20a' : '', ec.factors.faq27 ? '27' : ''].filter(Boolean).join(' + ') : '',
       ec.factors ? ({ '0': t('facNone'), '1': t('facOnce'), '2': t('facTwice') })[ec.factors.tickets] || '' : '',
       ec.factors ? ({ '0': t('facNone'), '1': t('facOnce'), '2': t('facTwice') })[ec.factors.claims] || '' : '',
@@ -2412,6 +2483,16 @@ document.addEventListener('DOMContentLoaded', function () {
     $('importText').focus();
   });
   $('importCancel').addEventListener('click', function () { $('importDlg').hidden = true; });
+  $('importFile').addEventListener('change', function (ev) {
+    var f = ev.target.files && ev.target.files[0];
+    ev.target.value = '';
+    if (!f) return;
+    xlsxToText(f).then(function (text) {
+      if (!text) { toast(t('importNone')); return; }
+      $('importText').value = text;
+      toast(f.name);
+    }).catch(function () { toast(t('importNone')); });
+  });
   $('importDo').addEventListener('click', function () {
     var counts = importIntakeText($('importText').value);
     $('importDlg').hidden = true;
@@ -2466,8 +2547,27 @@ var INTAKE_LABEL_MAP = {};
   reg('oiltank', ['油箱年份', "Année du réservoir d'huile", 'Oil tank year']);
   reg('roof', ['房顶年份', 'Année de la toiture', 'Roof year']);
   reg('mortgage', ['贷款银行', 'Créancier hypothécaire', 'Mortgage lender']);
+  reg('buydate', ['购买时间', 'Date d’achat', 'Purchase date']);
+  reg('bathrooms', ['卫生间（全卫+半卫）', 'Salles de bain (complètes + d’eau)', 'Bathrooms (full + half)']);
+  reg('rooftype', ['屋顶类型', 'Type de toit', 'Roof type']);
+  reg('elecMat', ['电线材料', 'Câblage électrique', 'Electrical wiring']);
+  reg('elecYear', ['电线更新年份', 'Câblage mis à jour (année)', 'Wiring updated (year)']);
+  reg('plumbMat', ['水管材料', 'Matériau de plomberie', 'Plumbing material']);
+  reg('plumbYear', ['水管更新年份', 'Plomberie mise à jour (année)', 'Plumbing updated (year)']);
+  reg('garage', ['有车库', 'Garage']);
+  reg('mortgageAddr', ['贷款银行地址', 'Adresse du créancier', 'Mortgage lender address']);
+  reg('cnYears', ['驾龄(中国)', 'Expérience de conduite (Chine)', 'Driving experience (China)']);
+  reg('qcYears', ['驾龄(QC)', 'Expérience de conduite (QC)', 'Driving experience (QC)']);
+  reg('demerit', ['3年内被扣过分', 'Points d’inaptitude (3 dernières années)', 'Demerit points in the last 3 years']);
+  reg('telematics', ['同意使用驾驶习惯追踪 App', 'Accepte l’app de suivi des habitudes de conduite', 'Willing to use a driving-habits tracking app']);
 })();
 var INTAKE_SEX_MAP = { '男': '男', '女': '女', 'homme': '男', 'femme': '女', 'male': '男', 'female': '女', 'm': '男', 'f': '女' };
+var INTAKE_YN_MAP = { '是': '是', '否': '否', 'oui': '是', 'non': '否', 'yes': '是', 'no': '否' };
+var INTAKE_HEAT_MAP = { '电暖': '电暖', 'Électrique': '电暖', 'Electric': '电暖', '燃油': '燃油', 'Mazout': '燃油', 'Oil': '燃油', '天然气': '天然气', 'Gaz naturel': '天然气', 'Natural gas': '天然气', '热泵': '热泵', 'Thermopompe': '热泵', 'Heat pump': '热泵', '木柴': '木柴', 'Bois': '木柴', 'Wood': '木柴', '双能源': '双能源', 'Bi-énergie': '双能源', 'Dual energy': '双能源', '地热': '地热', 'Géothermie': '地热', 'Geothermal': '地热', '其他': '其他', 'Autre': '其他', 'Other': '其他' };
+var INTAKE_ELEC_MAP = { '铜线': '铜线', 'Cuivre': '铜线', 'Copper': '铜线', '铝线': '铝线', 'Aluminium': '铝线', 'Aluminum': '铝线', '瓷管布线（老式）': '瓷管布线（老式）', 'Boutons et tubes': '瓷管布线（老式）', 'Knob-and-tube': '瓷管布线（老式）' };
+var INTAKE_PLUMB_MAP = { '铜管': '铜管', 'Cuivre': '铜管', 'Copper': '铜管', 'PEX': 'PEX', 'PVC/塑料': 'PVC/塑料', 'PVC / plastique': 'PVC/塑料', 'PVC / plastic': 'PVC/塑料', '镀锌钢': '镀锌钢', 'Acier galvanisé': '镀锌钢', 'Galvanized steel': '镀锌钢', '铅管': '铅管', 'Plomb': '铅管', 'Lead': '铅管' };
+var INTAKE_ROOF_MAP = { '平屋顶': '平屋顶', 'Plat': '平屋顶', 'Flat': '平屋顶', '斜屋顶': '斜屋顶', 'En pente': '斜屋顶', 'Sloped': '斜屋顶' };
+var HEAT_OPTS = ['电暖', '燃油', '天然气', '热泵', '木柴', '双能源', '地热', '其他'];
 function parseIntakeText(text) {
   var out = { drivers: [], vehicles: [], properties: [] };
   if (!text) return out;
@@ -2488,6 +2588,11 @@ function parseIntakeText(text) {
     var val = m[2].trim();
     if (!val) return;
     if (field === 'sex') val = INTAKE_SEX_MAP[val.toLowerCase()] || val;
+    if (field === 'demerit' || field === 'telematics' || field === 'garage') val = INTAKE_YN_MAP[val.toLowerCase()] || val;
+    if (field === 'heating') val = INTAKE_HEAT_MAP[val] || val;
+    if (field === 'elecMat') val = INTAKE_ELEC_MAP[val] || val;
+    if (field === 'plumbMat') val = INTAKE_PLUMB_MAP[val] || val;
+    if (field === 'rooftype') val = INTAKE_ROOF_MAP[val] || val;
     ensure()[field] = val;
   });
   return out;
@@ -2504,7 +2609,7 @@ function importIntakeText(text, opts) {
   parsed.drivers.forEach(function (d) {
     if (!d.surname && !d.firstname && !d.number && !d.dob) return;
     var card = addDriver();
-    ['surname', 'firstname', 'number', 'dob', 'sex', 'address', 'city', 'postal'].forEach(function (k) {
+    ['surname', 'firstname', 'number', 'dob', 'sex', 'address', 'city', 'postal', 'cnYears', 'qcYears', 'demerit', 'telematics'].forEach(function (k) {
       setVal(df(card, k), d[k]);
     });
     counts.drivers++;
@@ -2531,15 +2636,27 @@ function importIntakeText(text, opts) {
     setVal(card.el.querySelector('.prop-addr'), addr);
     setVal(card.el.querySelector('.prop-pc'), p.postal);
     setVal(pf(card, 'mortgage'), p.mortgage);
+    setVal(pf(card, 'mortgageAddr'), p.mortgageAddr);
+    setVal(pf(card, 'buydate'), p.buydate);
+    setVal(pf(card, 'bathrooms'), p.bathrooms);
+    setVal(pf(card, 'oiltank'), p.oiltank);
+    setVal(pf(card, 'roof'), p.roof);
+    setVal(pf(card, 'rooftype'), p.rooftype);
+    setVal(pf(card, 'elecMat'), p.elecMat);
+    setVal(pf(card, 'elecYear'), p.elecYear);
+    setVal(pf(card, 'plumbMat'), p.plumbMat);
+    setVal(pf(card, 'plumbYear'), p.plumbYear);
+    setVal(pf(card, 'garage'), p.garage);
     var notes = [];
-    if (p.heating) notes.push('供暖：' + p.heating);
-    if (p.oiltank) notes.push('油箱年份：' + p.oiltank);
-    if (p.roof) notes.push('房顶年份：' + p.roof);
+    if (p.heating) {
+      if (HEAT_OPTS.indexOf(p.heating) >= 0) setVal(pf(card, 'heating'), p.heating);
+      else { setVal(pf(card, 'heating'), '其他'); notes.push('供暖：' + p.heating); }
+    }
     if (notes.length) setVal(pf(card, 'note'), notes.join('；'));
     counts.properties++;
   });
-  return counts;
   fitAreas(document);
+  return counts;
 }
 
-window.QCPanelTest = { buildCsv: buildCsv, buildXlsx: buildXlsx, buildSheets: buildSheets, state: state, applyEwResult: applyEwResult, serializeCards: serializeCards, restoreCards: restoreCards, addDriver: addDriver, addDriverRecord: addDriverRecord, driverCardValues: driverCardValues, QCLib: QCLib, libImportPack: libImportPack, unzipPackFiles: unzipPackFiles, expandImportFile: expandImportFile, importFileEach: importFileEach, forEachZipPack: forEachZipPack, onPostalSearch: onPostalSearch, applyPostalPick: applyPostalPick, addCardDriverFromTab: addCardDriverFromTab, driverForEstimate: driverForEstimate, onEstimate: onEstimate, addEval: addEval, linkEvalVehicle: linkEvalVehicle, onEvalRiskLookup: onEvalRiskLookup, parseIntakeText: parseIntakeText, importIntakeText: importIntakeText, setEvalDB: function (db) { evalDB = db; } };
+window.QCPanelTest = { buildCsv: buildCsv, buildXlsx: buildXlsx, buildSheets: buildSheets, state: state, applyEwResult: applyEwResult, serializeCards: serializeCards, restoreCards: restoreCards, addDriver: addDriver, addDriverRecord: addDriverRecord, driverCardValues: driverCardValues, QCLib: QCLib, libImportPack: libImportPack, unzipPackFiles: unzipPackFiles, expandImportFile: expandImportFile, importFileEach: importFileEach, forEachZipPack: forEachZipPack, onPostalSearch: onPostalSearch, applyPostalPick: applyPostalPick, xlsxToText: xlsxToText, sheetXmlToText: sheetXmlToText, addCardDriverFromTab: addCardDriverFromTab, driverForEstimate: driverForEstimate, onEstimate: onEstimate, addEval: addEval, linkEvalVehicle: linkEvalVehicle, onEvalRiskLookup: onEvalRiskLookup, parseIntakeText: parseIntakeText, importIntakeText: importIntakeText, setEvalDB: function (db) { evalDB = db; } };
